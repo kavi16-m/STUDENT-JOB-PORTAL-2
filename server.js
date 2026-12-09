@@ -23,12 +23,22 @@ const adminRoutes = require('./routes/adminRoutes');
 const futureRoutes = require('./routes/futureRoutes');
 
 const app = express();
-const allowedClientOrigins = [
-  config.clientUrl,
-  'https://student-job-porta.vercel.app',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-];
+app.set('trust proxy', 1);
+
+const normalizeOrigin = (origin) => String(origin || '').trim().replace(/\/+$/, '');
+const configuredOrigins = String(config.clientUrl || '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const allowedClientOrigins = Array.from(
+  new Set([
+    ...configuredOrigins,
+    'https://student-job-porta.vercel.app',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+  ])
+);
 
 // Security & CORS
 app.use(
@@ -38,7 +48,12 @@ app.use(
 );
 app.use(
   cors({
-    origin: allowedClientOrigins,
+    origin: (origin, callback) => {
+      if (!origin || allowedClientOrigins.includes(normalizeOrigin(origin))) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
     credentials: true,
   })
 );
